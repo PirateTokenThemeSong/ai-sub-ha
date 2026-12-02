@@ -241,6 +241,8 @@ class DailyUsageSensor(_MonetarySensor):
             "pace_per_day_usd": daily.get("pace_per_day_usd"),
             "period_start": daily.get("period_start"),
             "period_end": daily.get("period_end"),
+            "window_start": daily.get("window_start"),
+            "window_end": daily.get("window_end"),
             "max_usd": daily.get("max_usd"),
             "source": daily.get("source"),
             "backfilled_at": daily.get("backfilled_at"),

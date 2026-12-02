@@ -20,7 +20,8 @@ the coordinator or the entities.
 - **Rolling windows** — five-hour and weekly usage against their caps, with the
   reset time and remaining headroom per day.
 - **Daily spend** — a backfilled per-day series (today, per day, cumulative and
-  the ideal pace) that works in a dashboard chart.
+  the ideal pace) plus a bundled dashboard card that charts it against the
+  renewal date.
 - **Pace guidance** — how much per day keeps the account on pace for renewal,
   and whether the current average is under, on or over that pace.
 - **Limits as triggers** — binary sensors that flip when a window is maxed out,

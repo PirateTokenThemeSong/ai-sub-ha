@@ -79,6 +79,12 @@ All entities read `coordinator.data`; `AiSubEntity` exposes `snapshot`,
 Money sensors read their unit from `budget.currency` (falling back to `USD`), so
 a provider that reports EUR needs no sensor change.
 
+`async_setup` serves the bundled dashboard card (`frontend/ai-sub-chart.js`) as a
+static path and registers it as an extra frontend module, cache-busted with the
+manifest version. The card has no Python API of its own: it reads the
+`daily_usage` attributes. Registration is skipped when Home Assistant has no
+frontend (a bare test harness), which keeps the config-entry tests light.
+
 ## Daily backfill
 
 The provider reconstructs a per-day series from a **cumulative-since** usage
@@ -90,8 +96,13 @@ endpoint:
    between adjacent totals is that day's spend; the last total is today.
 3. The final day is reconciled so the cumulative series ends exactly at
    `budget.used`, which absorbs rounding and the plan-vs-total-cost distinction.
-4. The ideal pace is a straight line from `(period_start, 0)` to
-   `(period_end, max)`.
+4. `chart_window(period_start, period_end)` picks the span a chart should draw:
+   the renewal date and the 30 days before it, using the provider's period start
+   when it is a monthly one. The ideal pace is a straight line across that
+   window, so even a yearly period drops into a 30-day slice at the right height
+   rather than pretending the period started there.
+5. The series also carries `window_start`/`window_end`, which is what the
+   dashboard card builds its x-axis from.
 
 Requests are limited to four concurrent calls and retried once. Backfill is
 skipped when `daily.source` would be `unavailable` (no period start).
@@ -128,7 +139,7 @@ so the next poll backfills again). The entry ID and registry entries are kept.
   maths, `Account`/`DailyCache`.
 - `tests/test_init.py` — real HA setup with a mocked aiohttp session: entity
   values, unload, 401 → reauth, config flow create/error paths.
-- `tests/test_translations.py` � `strings.json` mirrors `translations/en.json`,
+- `tests/test_translations.py` � `strings.json` mirrors `translations/en.json`,
   every entity translation key is declared, every provider credential field has
   a label.
 

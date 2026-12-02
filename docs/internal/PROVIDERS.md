@@ -80,7 +80,8 @@ optional, but a provider should always return `budget` and `windows`.
               "total_tokens_out", "success_rate"},
   "daily": {"today": float, "days": [{"date", "usd"}],
             "cumulative": [{"date", "usd"}], "pace": [{"date", "usd"}],
-            "period_start", "period_end", "max_usd", "pace_per_day_usd",
+            "period_start", "period_end", "window_start", "window_end",
+            "max_usd", "pace_per_day_usd",
             "source": "api" | "unavailable", "backfilled_at"},
 }
 ```

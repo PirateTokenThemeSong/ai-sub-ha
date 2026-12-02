@@ -130,6 +130,34 @@ def pace_status(
     return "over"
 
 
+DEFAULT_WINDOW_DAYS = 30
+
+
+def chart_window(
+    period_start: datetime | None,
+    period_end: datetime | None,
+    days: int = DEFAULT_WINDOW_DAYS,
+) -> tuple[datetime, datetime] | None:
+    """Return the window a period chart should span.
+
+    The renewal date is the anchor: the axis ends there and starts ``days``
+    earlier, so it follows the subscription instead of the calendar month.  A
+    provider-reported start wins when it is a plausible monthly period, so a
+    31-day billing month still shows all 31 days; a missing or longer period
+    (a yearly plan) falls back to a plain ``days``-long window at the renewal.
+    """
+    if period_end is None:
+        return None
+    span = timedelta(days=days)
+    if (
+        period_start is not None
+        and period_start < period_end
+        and period_end - period_start <= span + timedelta(days=2)
+    ):
+        return period_start, period_end
+    return period_end - span, period_end
+
+
 def day_boundaries(
     period_start: datetime | None,
     now: datetime | None = None,
@@ -168,6 +196,7 @@ def empty_daily_series(
     """Return a daily series that carries no data."""
     del tz_name  # kept for signature symmetry with build_daily_series
     current = (now or datetime.now(UTC)).astimezone(UTC)
+    window = chart_window(None, period_end)
     return {
         "today": None,
         "days": [],
@@ -175,6 +204,8 @@ def empty_daily_series(
         "pace": [],
         "period_start": None,
         "period_end": period_end.isoformat() if period_end else None,
+        "window_start": window[0].isoformat() if window else None,
+        "window_end": window[1].isoformat() if window else None,
         "max_usd": max_usd,
         "pace_per_day_usd": None,
         "source": source,
@@ -213,6 +244,9 @@ def build_daily_series(
         daily.append(max(0.0, values[index] - values[index + 1]))
     daily.append(max(0.0, values[-1]))
 
+    period_start = boundaries[0]
+    window = chart_window(period_start, period_end)
+
     target = used if used is not None else sum(daily)
     if daily:
         daily[-1] = max(0.0, daily[-1] + (target - sum(daily)))
@@ -232,19 +266,30 @@ def build_daily_series(
         running += item["usd"]
         cumulative.append({"date": item["date"], "usd": round(running, 4)})
 
-    period_start = boundaries[0]
     total_days = None
     if period_end is not None:
         total_days = max((period_end - period_start).total_seconds() / 86400.0, 1 / 24)
     pace_per_day = (
         (max_usd / total_days) if max_usd is not None and total_days else None
     )
+    # The ideal straight line across the charted window.  It normally runs
+    # 0 -> allowance, but when the window is a slice of a longer period it
+    # starts part-way up the line instead of pretending the period began there.
     pace: list[dict[str, Any]] = []
-    if period_start and period_end and max_usd is not None:
+    if window and max_usd is not None:
+        window_start, window_end = window
+        window_value = 0.0
+        if period_end is not None and period_end > period_start:
+            offset = (window_start - period_start).total_seconds()
+            length = (period_end - period_start).total_seconds()
+            window_value = min(max(max_usd * offset / length, 0.0), max_usd)
         pace = [
-            {"date": period_start.astimezone(tz).date().isoformat(), "usd": 0.0},
             {
-                "date": period_end.astimezone(tz).date().isoformat(),
+                "date": window_start.astimezone(tz).date().isoformat(),
+                "usd": round(window_value, 4),
+            },
+            {
+                "date": window_end.astimezone(tz).date().isoformat(),
                 "usd": round(max_usd, 4),
             },
         ]
@@ -256,6 +301,8 @@ def build_daily_series(
         "pace": pace,
         "period_start": period_start.isoformat() if period_start else None,
         "period_end": period_end.isoformat() if period_end else None,
+        "window_start": window[0].isoformat() if window else None,
+        "window_end": window[1].isoformat() if window else None,
         "max_usd": max_usd,
         "pace_per_day_usd": round(pace_per_day, 4)
         if pace_per_day is not None

@@ -39,8 +39,9 @@ sensors.
   `current_daily_average`, `monthly_pace`, `weekly_pace`, `five_hour_pace`,
   `days_left` and the per-source remaining balances.
 - **`daily_usage`** carries `days` (date + amount), `cumulative`, `pace` (the
-  ideal straight line from 0 to the allowance), `pace_per_day_usd`,
-  `period_start`, `period_end`, `max_usd` and `source`.
+  ideal straight line across the charted window), `pace_per_day_usd`,
+  `window_start`, `window_end`, `period_start`, `period_end`, `max_usd` and
+  `source`.
 - **`weekly_usage` / `five_hour_usage`** carry `used`, `cap`, `remaining`,
   `reset_at`, `days_left`, `pace_per_day` and `exceeded`.
 - **`limit_reached`** carries one entry per window with its percent, used, cap
@@ -51,14 +52,36 @@ If the provider does not expose a rolling window, its sensors simply stay
 
 ## Dashboard chart
 
-The daily series is exposed as attributes, so a chart card can read it without a
-template sensor:
+The integration ships its own card, so the chart needs neither HACS nor a
+manually registered resource:
+
+```yaml
+type: custom:ai-sub-chart
+entity: sensor.<account>_daily_usage
+title: Daily spend vs linear pace   # optional
+height: 360                          # optional, pixels
+```
+
+The card reads the series from the `daily_usage` attributes and draws the day
+columns, the actual cumulative line, the linear budget and the pace needed from
+now. Its x-axis is the subscription period, `window_start` → `window_end` (the
+renewal date and the 30 days before it), so it follows the renewal instead of
+the calendar month. The cumulative axis is pinned to the plan allowance, which
+keeps the budget a full diagonal on the day a renewal resets the balance to
+zero instead of leaving the plot.
+
+The card is served from `/ai_sub/frontend/ai-sub-chart.js` and registered at
+startup, cache-busted with the integration version: updating the integration
+updates the card, and no resource entry is needed.
+
+`apexcharts-card` cannot do this: its `span.start`/`span.end` accept calendar
+units only (`month`, `day`, …) and the config is static, so its window drifts
+away from the renewal date. It also auto-scales the cumulative axis, which is
+why a chart built on it flattens the budget line right after a renewal. If you
+prefer that card anyway, anchor on a rolling window and accept the mismatch:
 
 ```yaml
 type: custom:apexcharts-card
-header:
-  show: true
-  title: AI spend this period
 graph_span: 30d
 span:
   end: day
@@ -67,23 +90,8 @@ series:
     name: Per day
     type: column
     data_generator: |
-      return entity.attributes.days.map((day) => [new Date(day.date), day.usd]);
-  - entity: sensor.<account>_daily_usage
-    name: Cumulative
-    type: area
-    opacity: 0.2
-    data_generator: |
-      return entity.attributes.cumulative.map((day) => [new Date(day.date), day.usd]);
-  - entity: sensor.<account>_daily_usage
-    name: Pace
-    type: line
-    curve: straight
-    data_generator: |
-      return entity.attributes.pace.map((day) => [new Date(day.date), day.usd]);
+      return (entity.attributes.days || []).map((day) => [new Date(day.date), day.usd]);
 ```
-
-`apexcharts-card` is a HACS frontend card. A built-in alternative is a
-statistics graph card on `sensor.<account>_usage`.
 
 A compact glance card:
 

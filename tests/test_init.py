@@ -174,3 +174,14 @@ async def test_config_flow_rejects_bad_key(hass: HomeAssistant, aioclient_mock) 
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "credentials"
     assert result["errors"]["base"] == "invalid_auth"
+
+
+def test_chart_card_is_shipped() -> None:
+    """The dashboard card travels with the integration, not with a HACS addon."""
+    from pathlib import Path
+
+    card = Path("custom_components/ai_sub/frontend/ai-sub-chart.js")
+    source = card.read_text(encoding="utf-8")
+    assert 'customElements.define("ai-sub-chart"' in source
+    assert "window_start" in source
+    assert "period_end" in source
