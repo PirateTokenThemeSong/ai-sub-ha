@@ -56,4 +56,11 @@ ruff format --check custom_components tests conftest.py tools
   the IDs the entities actually get; verify every referenced entity exists after
   a change.
 - Destructive actions (deleting an integration folder, restarting) need the
-  user's explicit go-ahead, and the previous state is backed up first.
+  user's explicit go-ahead, and the previous state is backed up first. Keep the
+  backup **outside** `custom_components/`: a sibling named `ai_sub.bak-<ts>` is
+  scanned as a component of its own and Home Assistant then fails to import
+  `ai_sub` (`No module named 'custom_components.ai_sub.bak-…'`). Use
+  `/opt/homeassistant/integration-backups/` and the same for dashboard copies.
+- The chart card is served from the integration (`/ai_sub/frontend/…`), so a
+  card-only edit needs no restart — the file is read from disk per request and
+  revalidated by ETag. A Python change does.
