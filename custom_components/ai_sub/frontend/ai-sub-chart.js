@@ -83,7 +83,13 @@ function niceStep(raw) {
 function niceMax(value) {
   if (!(value > 0)) return 1;
   const step = niceStep(value / 4);
-  return Math.ceil(value / step) * step;
+  return step * Math.max(Math.ceil(value / step), 1);
+}
+
+/** An axis top made of four round tick steps, so labels stay readable. */
+function niceAxis(value, intervals = 4) {
+  if (!(value > 0)) return 1;
+  return niceStep(value / intervals) * intervals;
 }
 
 function money(value) {
@@ -180,7 +186,7 @@ function buildChart(attrs, width, height, title, currency) {
   const daySpan = 86400000;
 
   // Left axis: $/day, auto-scaled to the busiest day in the window.
-  const dailyMax = niceMax(Math.max(0, ...points.map((point) => point.usd)));
+  const dailyMax = niceAxis(Math.max(0, ...points.map((point) => point.usd)));
   const yDaily = (value) => plot.y + plot.h - (clamp(value, 0, dailyMax) / dailyMax) * plot.h;
 
   // Right axis: cumulative $, pinned to the plan allowance so the budget line
