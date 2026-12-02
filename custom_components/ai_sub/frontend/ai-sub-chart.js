@@ -147,12 +147,14 @@ function buildChart(attrs, width, height, title, currency) {
   const days = Array.isArray(attrs.days) ? attrs.days : [];
   const cumulative = Array.isArray(attrs.cumulative) ? attrs.cumulative : [];
   const maxUsd = num(attrs.max_usd);
+  // Both axes share the plan allowance, so one label column is enough.
+  const sharedScale = maxUsd !== null && maxUsd > 0;
 
   const startMs = midnight(window.start);
   const endMs = window.end.getTime();
   const spanMs = Math.max(endMs - startMs, 1);
 
-  const pad = { top: 34, right: 48, bottom: 26, left: 44 };
+  const pad = { top: 34, right: 48, bottom: 26, left: sharedScale ? 14 : 44 };
   const plot = {
     x: pad.left,
     y: pad.top,
@@ -185,8 +187,12 @@ function buildChart(attrs, width, height, title, currency) {
   const xOf = (ms) => plot.x + (clamp(ms, startMs, endMs) - startMs) / spanMs * plot.w;
   const daySpan = 86400000;
 
-  // Left axis: $/day, auto-scaled to the busiest day in the window.
-  const dailyMax = niceAxis(Math.max(0, ...points.map((point) => point.usd)));
+  // Left axis: $/day. Pinned to the plan allowance (the "max usage" the
+  // dashboard shows) so the columns and the cumulative line share one scale and
+  // neither axis re-scales as the period fills up.
+  const dailyMax = sharedScale
+    ? maxUsd
+    : niceAxis(Math.max(0, ...points.map((point) => point.usd)));
   const yDaily = (value) => plot.y + plot.h - (clamp(value, 0, dailyMax) / dailyMax) * plot.h;
 
   // Right axis: cumulative $, pinned to the plan allowance so the budget line
@@ -208,9 +214,11 @@ function buildChart(attrs, width, height, title, currency) {
     add(
       `<line x1="${plot.x}" y1="${y}" x2="${plot.x + plot.w}" y2="${y}" stroke="${GRID}" stroke-width="1" stroke-dasharray="3 4"/>`,
     );
-    add(
-      `<text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" fill="${MUTED}" font-size="10">${daily.toFixed(daily < 10 ? 2 : 0)}</text>`,
-    );
+    if (!sharedScale) {
+      add(
+        `<text x="${plot.x - 8}" y="${y + 4}" text-anchor="end" fill="${MUTED}" font-size="10">${daily.toFixed(daily < 10 ? 2 : 0)}</text>`,
+      );
+    }
     add(
       `<text x="${plot.x + plot.w + 8}" y="${y + 4}" text-anchor="start" fill="${MUTED}" font-size="10">${cum.toFixed(cumMax < 20 ? 1 : 0)}</text>`,
     );
@@ -236,7 +244,7 @@ function buildChart(attrs, width, height, title, currency) {
     const barWidth = Math.max(slotWidth * 0.55, 1.5);
     const left = clamp(centre - barWidth / 2, plot.x, plot.x + plot.w - barWidth);
     const top = yDaily(point.usd);
-    const barHeight = plot.y + plot.h - top;
+    const barHeight = Math.max(plot.y + plot.h - top, point.usd > 0 ? 1 : 0);
     add(
       `<rect x="${left.toFixed(1)}" y="${top.toFixed(1)}" width="${barWidth.toFixed(1)}" height="${Math.max(barHeight, 0).toFixed(1)}" rx="2" fill="${COLORS.daily}" opacity="0.9"><title>${escapeText(point.key)} · ${currency}${money(point.usd)}</title></rect>`,
     );
@@ -288,9 +296,11 @@ function buildChart(attrs, width, height, title, currency) {
     );
   }
 
-  add(
-    `<text x="${plot.x}" y="${plot.y - 10}" fill="${MUTED}" font-size="10">${currency}/day</text>`,
-  );
+  if (!sharedScale) {
+    add(
+      `<text x="${plot.x}" y="${plot.y - 10}" fill="${MUTED}" font-size="10">${currency}/day</text>`,
+    );
+  }
   add(
     `<text x="${plot.x + plot.w}" y="${plot.y - 10}" text-anchor="end" fill="${MUTED}" font-size="10">cumulative ${currency}</text>`,
   );

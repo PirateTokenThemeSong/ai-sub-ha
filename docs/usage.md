@@ -66,9 +66,11 @@ The card reads the series from the `daily_usage` attributes and draws the day
 columns, the actual cumulative line, the linear budget and the pace needed from
 now. Its x-axis is the subscription period, `window_start` → `window_end` (the
 renewal date and the 30 days before it), so it follows the renewal instead of
-the calendar month. The cumulative axis is pinned to the plan allowance, which
-keeps the budget a full diagonal on the day a renewal resets the balance to
-zero instead of leaving the plot.
+the calendar month. Both axes are pinned to the plan allowance (the
+`max_usage` value), so the columns and the cumulative line share one scale and
+nothing re-scales as the period fills up; that also keeps the budget a full
+diagonal on the day a renewal resets the balance to zero instead of leaving the
+plot.
 
 The card is served from `/ai_sub/frontend/ai-sub-chart.js` and registered at
 startup, cache-busted with the integration version: updating the integration
